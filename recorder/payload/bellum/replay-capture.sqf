@@ -156,7 +156,7 @@ BAR_fnc_richVisual = {
             };
             _src
         },
-        if (_man) then {speaker _o} else {""}] +
+        if (_man) then {speaker _o} else {inflamed _o}] +
         (if (!_man) then {
             private _tag=[_o] call BAR_fnc_vehicleLampTag;
             if ((toLower typeOf _o) find "alessio">=0 && {!isNil "C2_fnc_vehiclePowerAvailable"}) then {
@@ -165,6 +165,37 @@ BAR_fnc_richVisual = {
             };
             _tag
         } else {[if (!isNull _parent) then {_parent unitTurret _o} else {[]},[_o] call BAR_fnc_nvgPosition]})
+};
+// Player-built and Zeus-placed objects (fortifications, crates, mines, lamps, fireplaces).
+// They reuse the vehicle entity pipeline: the server assigns an id, the owning machine
+// samples pose and visual state, and a vanished object produces the usual "gone" row.
+// Objects present when recording starts are already in the mission-object snapshot, so the
+// server keeps a baseline of their netIds and skips them. Local-only objects (netId 0:0)
+// are never networked and are skipped. Set BAR_recordPlacedObjects=false to disable.
+BAR_placedNext = 0; BAR_placedList = [];
+BAR_fnc_placedObjects = {
+    if !(missionNamespace getVariable ["BAR_recordPlacedObjects",true]) exitWith {[]};
+    // Only the server and Zeus clients can own placed objects; skip the scan elsewhere.
+    if (!isServer && {isNull (getAssignedCuratorLogic player)}) exitWith {[]};
+    if (diag_tickTime >= BAR_placedNext) then {
+        BAR_placedNext = diag_tickTime + 2;
+        private _all = (entities [["Static","Thing"],[],false,false]) select {
+            !isNull _x && {netId _x != "0:0"} && {!(_x isKindOf "AllVehicles")} && {!(_x isKindOf "Logic")}
+            && {!(_x isKindOf "ThingEffect")} && {!(_x isKindOf "WeaponHolder")} && {!(_x isKindOf "WeaponHolderSimulated")}
+        };
+        if (isServer) then {
+            if (isNil "BAR_placedBase") then {
+                BAR_placedBase = createHashMap;
+                {BAR_placedBase set [netId _x,true];} forEach _all;
+                _all = [];
+            } else {
+                _all = _all select {!(BAR_placedBase getOrDefault [netId _x,false])};
+            };
+            {_x setVariable ["BAR_isPlaced",true];} forEach _all;
+        };
+        BAR_placedList = _all;
+    };
+    BAR_placedList select {!isNull _x}
 };
 if (!BAR_recordReplayState) exitWith {};
 call compile preprocessFileLineNumbers "bellum\vehicle-capture.sqf";
@@ -358,6 +389,7 @@ BAR_fnc_captureActor={
     }];
     while {BAR_accepting} do {
         private _found=entities [["CAManBase", "LandVehicle", "Air", "Ship"], [], true, false];
+        _found append (call BAR_fnc_placedObjects);
         private _seen=createHashMap;
         _found=_found select {!isNull _x && {local _x} && {(_x getVariable ["BAR_id",-1])>=0}};
         {_seen set [_x getVariable ["BAR_id",-1],true];} forEach _found;

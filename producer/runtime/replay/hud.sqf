@@ -131,7 +131,8 @@ BRP_fnc_labels = {
         _near=[];
         {
             _x params ["_kind","_id","_o"];
-            if (isNull _o || {isObjectHidden _o}) then {continue};
+            // Placed props (sandbags, crates, lamps) get no name labels.
+            if (isNull _o || {isObjectHidden _o} || {!(_o isKindOf "AllVehicles")}) then {continue};
             private _parent=objectParent _o;
             if (_kind==0 && {((crew _o) findIf {(_x getVariable ["BRP_id",-1])>=0})>=0}) then {continue};
             private _anchor=if (isNull _parent) then {_o} else {_parent};

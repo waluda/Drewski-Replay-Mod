@@ -245,6 +245,13 @@ BRP_fnc_visual = {
                 _o setVariable ["C2_patrolLightsOn",false]; _o setVariable ["C2_searchlightOn",false]; _o setVariable ["BR89_lit",[]];
             };
             _o setPilotLight (!_dead && {_v select 18}); _o setCollisionLight (!_dead && {_v select 19});
+            if !(_o isKindOf "AllVehicles") then {
+                // Placed lamps and fireplaces: restore their recorded light and fire state.
+                private _lit = !_dead && {_v select 18};
+                if (_lit != (_o getVariable ["BRP_lampOn",false])) then {_o switchLight (if (_lit) then {"ON"} else {"OFF"}); _o setVariable ["BRP_lampOn",_lit];};
+                private _fire = !_dead && {_v param [26,false,[false]]};
+                if (_fire != (_o getVariable ["BRP_inflamed",false])) then {_o inflame _fire; _o setVariable ["BRP_inflamed",_fire];};
+            };
         };
     } else {_o hideObject (!isNull (_o getVariable ["BRP_vehicleVisual",objNull]));};
     if (_o isKindOf "CAManBase") then {
