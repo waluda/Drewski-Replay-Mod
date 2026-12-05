@@ -133,7 +133,20 @@ BAR_fnc_richVisual = {
         simulationEnabled _o, isObjectHidden _o, isPlayer _o,
         if (_man && {!isNull _parent}) then {_parent getCargoIndex _o} else {-1},
         if (_man) then {gestureState _o} else {""},
-        if (_man) then {face _o} else {""},
+        if (_man) then {face _o} else {
+            // Vehicles with random TextureSources roll a new colour on every spawn.
+            // Record the applied source once so playback can restore it. Slot 25 is
+            // otherwise unused for non-infantry.
+            private _src = _o getVariable "BAR_texSource";
+            if (isNil "_src") then {
+                _src = "";
+                private _cust = [_o] call BIS_fnc_getVehicleCustomization;
+                if (_cust isEqualType [] && {count _cust > 0} && {(_cust select 0) isEqualType ""}) then {_src = _cust select 0;};
+                if (count _src > 128) then {_src = "";};
+                _o setVariable ["BAR_texSource",_src];
+            };
+            _src
+        },
         if (_man) then {speaker _o} else {""}] +
         (if (!_man) then {
             private _tag=[_o] call BAR_fnc_vehicleLampTag;

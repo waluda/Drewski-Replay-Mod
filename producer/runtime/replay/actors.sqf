@@ -178,6 +178,14 @@ BRP_fnc_visual = {
         private _visual=_o getVariable ["BRP_vehicleVisual",objNull];
         _o hideObject ((_v select 21) || {!isNull _visual});
         if (!isNull _visual) then {_visual hideObject (_v select 21);};
+        if !(_o isKindOf "CAManBase") then {
+            // Restore the recorded paint; a random TextureSource would otherwise differ per spawn.
+            private _tex = _v param [25,"",[""]];
+            if (_tex!="" && {_tex!=(_o getVariable ["BRP_texSource",""])} && {isClass (configOf _o >> "TextureSources" >> _tex)}) then {
+                [_o,_tex,[],true] call BIS_fnc_initVehicle;
+                _o setVariable ["BRP_texSource",_tex];
+            };
+        };
         if (_o isKindOf "CAManBase") then {
             private _face = _v param [25,""]; if (_face!="" && {_face!=(_o getVariable ["BRP_face",""])}) then {_o setFace _face; _o setVariable ["BRP_face",_face];};
             private _speaker = _v param [26,""]; if (_speaker!="" && {_speaker!=(_o getVariable ["BRP_speaker",""])}) then {_o setSpeaker _speaker; _o setVariable ["BRP_speaker",_speaker];};
