@@ -4,6 +4,7 @@
 >
 > Changes in this fork:
 > - Vehicle paint is now recorded and restored, so vehicles with random texture sources (for example the Van_02 high-top) keep their colour during replay. Requires recording with the updated recorder.
+> - Hand-set vehicle skin textures (liveries and decals applied with `setObjectTexture`) are recorded and restored too.
 
 Install the recorder into an Arma 3 mission, convert the host's recording and watch each round as a playable scenario.
 

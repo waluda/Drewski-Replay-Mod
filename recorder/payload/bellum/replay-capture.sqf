@@ -132,7 +132,14 @@ BAR_fnc_richVisual = {
         isEngineOn _o, isLightOn _o, isCollisionLightOn _o,
         simulationEnabled _o, isObjectHidden _o, isPlayer _o,
         if (_man && {!isNull _parent}) then {_parent getCargoIndex _o} else {-1},
-        if (_man) then {gestureState _o} else {""},
+        if (_man) then {gestureState _o} else {
+            // Vehicle skin textures, "|"-joined by hidden-selection index ("-" = empty). Slot 24 is
+            // unused for non-infantry. Replay applies only entries that differ after the
+            // recorded texture source (slot 25) is set, which covers hand-set liveries.
+            private _tex = ((getObjectTextures _o) apply {if (_x=="") then {"-"} else {_x}}) joinString "|";
+            if (count _tex > 1200 || {_tex find """" >= 0}) then {_tex = "";};
+            _tex
+        },
         if (_man) then {face _o} else {
             // Vehicles with random TextureSources roll a new colour on every spawn.
             // Record the applied source once so playback can restore it. Slot 25 is
