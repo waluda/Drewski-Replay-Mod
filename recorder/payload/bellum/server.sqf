@@ -83,7 +83,7 @@ while {BAR_running} do {
     private _seen = createHashMap;
     // Server sees networked players, AI owned by server/clients/HC, and modded subclasses.
     private _objects = entities [["CAManBase", "LandVehicle", "Air", "Ship"], [], true, false];
-    _objects append (call BAR_fnc_placedObjects);
+    _objects append (call BAR_fnc_placedSafe);
     _active = _active + (diag_tickTime - _cycle);
     private _slice = diag_tickTime;
     {

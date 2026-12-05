@@ -179,6 +179,8 @@ BRP_fnc_visual = {
         _o hideObject ((_v select 21) || {!isNull _visual});
         if (!isNull _visual) then {_visual hideObject (_v select 21);};
         if !(_o isKindOf "CAManBase") then {
+            // Contained: a failure here loses the paint restore, never the actor update.
+            isNil {
             // Restore the recorded paint; a random TextureSource would otherwise differ per spawn.
             private _tex = _v param [25,"",[""]];
             if (_tex!="" && {_tex!=(_o getVariable ["BRP_texSource",""])} && {isClass (configOf _o >> "TextureSources" >> _tex)}) then {
@@ -195,6 +197,7 @@ BRP_fnc_visual = {
                     };
                 } forEach _skin;
                 _o setVariable ["BRP_skin",_skin];
+            };
             };
         };
         if (_o isKindOf "CAManBase") then {
@@ -246,11 +249,13 @@ BRP_fnc_visual = {
             };
             _o setPilotLight (!_dead && {_v select 18}); _o setCollisionLight (!_dead && {_v select 19});
             if !(_o isKindOf "AllVehicles") then {
+                isNil {
                 // Placed lamps and fireplaces: restore their recorded light and fire state.
                 private _lit = !_dead && {_v select 18};
                 if (_lit != (_o getVariable ["BRP_lampOn",false])) then {_o switchLight (if (_lit) then {"ON"} else {"OFF"}); _o setVariable ["BRP_lampOn",_lit];};
                 private _fire = !_dead && {_v param [26,false,[false]]};
                 if (_fire != (_o getVariable ["BRP_inflamed",false])) then {_o inflame _fire; _o setVariable ["BRP_inflamed",_fire];};
+                };
             };
         };
     } else {_o hideObject (!isNull (_o getVariable ["BRP_vehicleVisual",objNull]));};

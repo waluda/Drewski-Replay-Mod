@@ -113,11 +113,40 @@ BAR_fnc_nvgPosition = {
     _o setVariable ["BAR_nvgLast",[_item,_mode]];
     _mode
 };
+// Appearance and state fields added by this fork. Each runs in isNil so a script error
+// (an unusual modded object, a missing function) loses only that field, never the capture
+// loop around it. Texture source is read once per object; the other two on every sample.
+BAR_fnc_visualExtras = {
+    params ["_o"];
+    private _src = _o getVariable "BAR_texSource";
+    if (isNil "_src") then {
+        _src = "";
+        isNil {
+            // Vehicles with random TextureSources roll a new colour on every spawn.
+            private _cust = [_o] call BIS_fnc_getVehicleCustomization;
+            if (_cust isEqualType [] && {count _cust > 0} && {(_cust select 0) isEqualType ""}) then {_src = _cust select 0;};
+            if (count _src > 128) then {_src = "";};
+        };
+        _o setVariable ["BAR_texSource",_src];
+    };
+    // One entry per hidden selection, as a plain array of strings (the page format
+    // doubles quotes and keeps backslashes literal).
+    private _tex = [];
+    isNil {
+        _tex = getObjectTextures _o;
+        if (count (str _tex) > 1200) then {_tex = [];};
+    };
+    private _fire = false;
+    isNil {_fire = inflamed _o;};
+    [_src,_tex,_fire]
+};
+
 BAR_fnc_richVisual = {
     params ["_o"];
     private _man = _o isKindOf "CAManBase";
     private _parent = objectParent _o;
     private _weapon = currentWeapon _o;
+    private _extra = if (_man) then {[]} else {[_o] call BAR_fnc_visualExtras};
     [alive _o, round (damage _o * 1000),
         if (_man) then {lifeState _o} else {""},
         if (_man) then {stance _o} else {""},
@@ -132,31 +161,9 @@ BAR_fnc_richVisual = {
         isEngineOn _o, isLightOn _o, isCollisionLightOn _o,
         simulationEnabled _o, isObjectHidden _o, isPlayer _o,
         if (_man && {!isNull _parent}) then {_parent getCargoIndex _o} else {-1},
-        if (_man) then {gestureState _o} else {
-            // Vehicle skin textures, one entry per hidden selection (slot 24 is unused for
-            // non-infantry). Written as a plain array of strings: the page format already
-            // doubles quotes and keeps backslashes literal. Replay applies only entries that
-            // differ after the recorded texture source (slot 25) is set, which covers
-            // hand-set liveries and decals.
-            private _tex = getObjectTextures _o;
-            if (count (str _tex) > 1200) then {_tex = [];};
-            _tex
-        },
-        if (_man) then {face _o} else {
-            // Vehicles with random TextureSources roll a new colour on every spawn.
-            // Record the applied source once so playback can restore it. Slot 25 is
-            // otherwise unused for non-infantry.
-            private _src = _o getVariable "BAR_texSource";
-            if (isNil "_src") then {
-                _src = "";
-                private _cust = [_o] call BIS_fnc_getVehicleCustomization;
-                if (_cust isEqualType [] && {count _cust > 0} && {(_cust select 0) isEqualType ""}) then {_src = _cust select 0;};
-                if (count _src > 128) then {_src = "";};
-                _o setVariable ["BAR_texSource",_src];
-            };
-            _src
-        },
-        if (_man) then {speaker _o} else {inflamed _o}] +
+        if (_man) then {gestureState _o} else {_extra select 1},
+        if (_man) then {face _o} else {_extra select 0},
+        if (_man) then {speaker _o} else {_extra select 2}] +
         (if (!_man) then {
             private _tag=[_o] call BAR_fnc_vehicleLampTag;
             if ((toLower typeOf _o) find "alessio">=0 && {!isNil "C2_fnc_vehiclePowerAvailable"}) then {
@@ -173,12 +180,20 @@ BAR_fnc_richVisual = {
 // server keeps a baseline of their netIds and skips them. Local-only objects (netId 0:0)
 // are never networked and are skipped. Set BAR_recordPlacedObjects=false to disable.
 BAR_placedNext = 0; BAR_placedList = [];
+// Creation events make the next call rescan at once. The 15 s interval below is only a
+// safety net for objects created on another machine, which may not raise the event here.
+if (isNil "BAR_placedEH") then {
+    BAR_placedEH = addMissionEventHandler ["EntityCreated",{
+        params ["_entity"];
+        if (_entity isKindOf "Static" || {_entity isKindOf "Thing"}) then {BAR_placedNext = 0;};
+    }];
+};
 BAR_fnc_placedObjects = {
     if !(missionNamespace getVariable ["BAR_recordPlacedObjects",true]) exitWith {[]};
     // Only the server and Zeus clients can own placed objects; skip the scan elsewhere.
     if (!isServer && {isNull (getAssignedCuratorLogic player)}) exitWith {[]};
     if (diag_tickTime >= BAR_placedNext) then {
-        BAR_placedNext = diag_tickTime + 2;
+        BAR_placedNext = diag_tickTime + 15;
         private _all = (entities [["Static","Thing"],[],false,false]) select {
             !isNull _x && {netId _x != "0:0"} && {!(_x isKindOf "AllVehicles")} && {!(_x isKindOf "Logic")}
             && {!(_x isKindOf "ThingEffect")} && {!(_x isKindOf "WeaponHolder")} && {!(_x isKindOf "WeaponHolderSimulated")}
@@ -197,6 +212,23 @@ BAR_fnc_placedObjects = {
     };
     BAR_placedList select {!isNull _x}
 };
+// Placed-object discovery must never stop the capture loops that call it. An error is
+// contained, counted, and after five faults the feature switches itself off.
+BAR_fnc_placedSafe = {
+    private _list = [];
+    private _ok = false;
+    isNil {_list = call BAR_fnc_placedObjects; _ok = true;};
+    if (!_ok) then {
+        _list = [];
+        BAR_placedFaults = (missionNamespace getVariable ["BAR_placedFaults",0]) + 1;
+        if (BAR_placedFaults >= 5 && {missionNamespace getVariable ["BAR_recordPlacedObjects",true]}) then {
+            BAR_recordPlacedObjects = false;
+            diag_log "Drewski Replay Mod: placed-object capture disabled after repeated script errors";
+        };
+    };
+    _list
+};
+
 if (!BAR_recordReplayState) exitWith {};
 call compile preprocessFileLineNumbers "bellum\vehicle-capture.sqf";
 // Every field, quantization, observer and refresh policy below is retained from v73.
@@ -389,7 +421,7 @@ BAR_fnc_captureActor={
     }];
     while {BAR_accepting} do {
         private _found=entities [["CAManBase", "LandVehicle", "Air", "Ship"], [], true, false];
-        _found append (call BAR_fnc_placedObjects);
+        _found append (call BAR_fnc_placedSafe);
         private _seen=createHashMap;
         _found=_found select {!isNull _x && {local _x} && {(_x getVariable ["BAR_id",-1])>=0}};
         {_seen set [_x getVariable ["BAR_id",-1],true];} forEach _found;
