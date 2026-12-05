@@ -16,6 +16,9 @@ jobs:
       - name: Test recorder installation
         shell: powershell
         run: .\recorder\tests\Test-Install.ps1
+      - name: Test timeline bookmark export
+        shell: powershell
+        run: node producer/tests/bookmarks.cjs
       - name: Check JavaScript syntax
         shell: pwsh
         run: |

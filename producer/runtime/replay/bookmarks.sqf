@@ -18,15 +18,42 @@ BRP_fnc_loadBookmarks = {
     _rows sort true;
     BRP_bookmarks = _rows;
 };
-BRP_fnc_bookmarkText = {
+BRP_fnc_bookmarkLine = {
     params ["_b"];
-    _b params ["_t","","_name","_class","_kind","_killer"];
-    private _clock = [_t] call BRP_fnc_clock;
+    _b params ["","","_name","_class","_kind","_killer"];
     if (_kind == 0) exitWith {
-        if (_killer != "") then {format ["%1  %2 killed by %3",_clock,_name,_killer]} else {format ["%1  %2 died",_clock,_name]}
+        if (_killer != "") then {format ["%1 killed by %2",_name,_killer]} else {format ["%1 died",_name]}
     };
     private _what = if (_name != "") then {_name} else {_class};
-    if (_killer != "") then {format ["%1  %2 destroyed by %3",_clock,_what,_killer]} else {format ["%1  %2 destroyed",_clock,_what]}
+    if (_killer != "") then {format ["%1 destroyed by %2",_what,_killer]} else {format ["%1 destroyed",_what]}
+};
+BRP_fnc_bookmarkText = {
+    params ["_b"];
+    format ["%1  %2",[_b select 0] call BRP_fnc_clock,[_b] call BRP_fnc_bookmarkLine]
+};
+// Structured text needs & and < escaped; names come from players.
+BRP_fnc_markup = {
+    params ["_s"];
+    (((_s splitString "&") joinString "&amp;") splitString "<") joinString "&lt;"
+};
+// Kill feed (control 360): the last few events from the previous 8 seconds, top right.
+BRP_killFeedWindow = 8000;
+BRP_killFeedLines = 5;
+BRP_fnc_killFeedFrame = {
+    params ["_d"];
+    private _c = _d displayCtrl 360;
+    if (isNull _c) exitWith {};
+    private _slot = floor (BRP_time / 250);
+    if (_slot == (_d getVariable ["BRP_feedSlot",-1])) exitWith {};
+    _d setVariable ["BRP_feedSlot",_slot];
+    private _recent = BRP_bookmarks select {(_x select 0) <= BRP_time && {BRP_time - (_x select 0) < BRP_killFeedWindow}};
+    _recent = _recent select [(count _recent - BRP_killFeedLines) max 0,BRP_killFeedLines];
+    private _text = "";
+    {
+        private _color = if ((_x select 4) == 0) then {"#ff7a6e"} else {"#ffc85a"};
+        _text = _text + format ["<t align='right' size='0.9' color='%1'>%2</t><br/>",_color,[[_x] call BRP_fnc_bookmarkLine] call BRP_fnc_markup];
+    } forEach _recent;
+    _c ctrlSetStructuredText parseText _text;
 };
 BRP_fnc_bookmarkGo = {
     params ["_b"];
@@ -50,6 +77,9 @@ BRP_fnc_bookmarkJump = {
 BRP_fnc_bookmarkUI = {
     params ["_d","_interactive"];
     if (count BRP_bookmarks == 0) exitWith {};
+    private _feed = _d ctrlCreate ["RscStructuredText",360];
+    _feed ctrlSetPosition [safeZoneX + 0.62 * safeZoneW,safeZoneY + 0.03 * safeZoneH,0.36 * safeZoneW,0.14 * safeZoneH];
+    _feed ctrlSetBackgroundColor [0,0,0,0]; _feed ctrlCommit 0;
     for "_i" from 0 to 59 do {
         private _c = _d ctrlCreate ["RscText",300 + _i];
         _c ctrlSetPosition [0,0,0,0]; _c ctrlSetBackgroundColor [0,0,0,0]; _c ctrlCommit 0;
@@ -77,6 +107,7 @@ BRP_fnc_bookmarkUI = {
 BRP_fnc_bookmarkFrame = {
     params ["_d"];
     if (count BRP_bookmarks == 0) exitWith {};
+    isNil {[_d] call BRP_fnc_killFeedFrame;};
     private _key = [BRP_window select 0,BRP_window select 1];
     if (_key isEqualTo (_d getVariable ["BRP_bmKey",[]])) exitWith {};
     _d setVariable ["BRP_bmKey",_key];
