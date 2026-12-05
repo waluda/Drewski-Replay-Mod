@@ -59,11 +59,13 @@ BRP_fnc_keyDown = {
                 private _subject=BRP_actors getOrDefault [BRP_follow,objNull];
                 BRP_followLast=if (isNull _subject || {BRP_loading}) then {[]} else {getPosASLVisual _subject};
             };
+            case 26: {isNil {[-1] call BRP_fnc_bookmarkJump;};};
+            case 27: {isNil {[1] call BRP_fnc_bookmarkJump;};};
             case 203: {[(call BRP_fnc_cursorTime)-15000] call BRP_fnc_seek;};
             case 205: {[(call BRP_fnc_cursorTime)+15000] call BRP_fnc_seek;};
         };
     };
-    _key in [67,68,19,47,50,35,15,57,2,3,4,5,33,203,205,17,30,31,32,16,18,42]
+    _key in [67,68,19,47,50,35,15,57,2,3,4,5,33,203,205,17,30,31,32,16,18,42,26,27]
 };
 BRP_fnc_keyUp = {params ["_display","_key"]; BRP_keys deleteAt _key; false};
 (findDisplay 46) displayAddEventHandler ["KeyDown",{_this call BRP_fnc_keyDown}];

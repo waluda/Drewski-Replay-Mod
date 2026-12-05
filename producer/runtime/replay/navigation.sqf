@@ -19,7 +19,7 @@ BRP_fnc_controlGuide={
         _top=_top+0.027;
     } forEach [
         ["PLAYBACK",""],["Tab / H","Open or close menus / show or hide HUD"],
-        ["Space","Play or pause"],["Left / Right","Seek 15 seconds back or forward"],
+        ["Space","Play or pause"],["Left / Right","Seek 15 s. [ and ] jump between events."],
         ["Timeline","Drag to seek. Scroll or use + / - to zoom. Fit shows all."],
         ["Playback rate","Choose 10%, 25%, 50%, 1x, 2x or 4x."],
         ["CAMERA",""],["Mouse / hold RMB","Look around / orbit a ground point in free camera"],

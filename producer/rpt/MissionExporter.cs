@@ -30,6 +30,8 @@ public sealed partial class MissionExporter {
     readonly List<object> page=new List<object>();
     readonly List<string> warnings=new List<string>();
     readonly List<object> missionObjects=new List<object>();
+    // Kill events for the replay timeline bookmarks: time, victim id, killer id.
+    readonly List<object[]> bookmarkRows=new List<object[]>();
     readonly HashSet<string> classes=new HashSet<string>();
     string temp,spool,states,world,mission;
     string positionReference="ASL";
@@ -210,6 +212,31 @@ public sealed partial class MissionExporter {
         }
         int reference=StoreState(value); RememberEquipment(reference,kind,value);Emit(new object[]{"s",a.Time,id,kind,reference});
     }
+    // Timeline bookmarks are best-effort: a malformed killer id never fails the export.
+    void RememberKill(int time,int victim,object killer){
+        if(bookmarkRows.Count>=3000)return;
+        int k=-1;try{k=Int(killer);}catch(FormatException){}
+        bookmarkRows.Add(new object[]{time,victim,k});
+    }
+    // [time ms, id, name, class, kind, killer name, side]. Players and non-infantry only.
+    object[] BuildBookmarks(){
+        var rows=new List<object>();
+        foreach(var b in bookmarkRows){
+            int id=(int)b[1];object[] def;
+            if(!definitions.TryGetValue(id,out def))continue;
+            int kind=Int(def[5]);
+            if(kind==0&&!(def[7] is bool&&(bool)def[7]))continue;
+            string cls=Str(def[3]),name=Str(def[4]);object[] full;
+            if(identities.TryGetValue(id,out full)){cls=Str(full[0]);name=Str(full[1]);}
+            string killer="";int kid=(int)b[2];object[] kdef;
+            if(kid>=0&&kid!=id&&definitions.TryGetValue(kid,out kdef)){
+                killer=Str(kdef[4]);object[] kfull;
+                if(identities.TryGetValue(kid,out kfull))killer=Str(kfull[1]);
+            }
+            rows.Add(new object[]{b[0],id,name,cls,kind,killer,Int(def[6])});
+        }
+        return rows.ToArray();
+    }
     void Motion(object[] r,bool full){
         int t=Time(r[1]),id=Id(r[2]);object[] pos,dir,up,vel,eye;
         if(full){if(r.Length!=18 && r.Length!=21 && r.Length!=26 && r.Length!=29 && r.Length!=31)throw new FormatException("Invalid rich motion");rich.Add(id);
@@ -270,6 +297,7 @@ public sealed partial class MissionExporter {
             case "gone":Emit(new object[]{"g",Time(r[1]),Id(r[2])});break;
             case "killed":
                 if(r.Length<4 || (r.Length>4 && !(r[4] is bool)))throw new FormatException("Invalid killed effects flag");
+                RememberKill(Time(r[1]),Id(r[2]),r[3]);
                 Emit(new object[]{"k",Time(r[1]),Id(r[2]),r.Length>4?r[4]:true});break;
             case "respawn":Emit(new object[]{"r",Time(r[1]),Id(r[2]),Int(r[3])});break;
             case "quality":quality=r[1];break;
@@ -325,6 +353,7 @@ public sealed partial class MissionExporter {
             foreach(var writer in writers.Values)writer.Dispose();writers.Clear();FlushPage();
             Data(Path.Combine(temp,"replay","state-layouts.sqf"),channelLayouts.ToArray());
             Data(Path.Combine(temp,"replay","mission-objects.sqf"),missionObjects.ToArray());
+            Data(Path.Combine(temp,"replay","bookmarks.sqf"),BuildBookmarks());
             incomplete+=fragments.Count;fragments.Clear();
             if(recoveredFragmentTimes>0)warnings.Add("Recovered legacy rounded state-fragment timestamps: "+recoveredFragmentTimes+". Used exact timestamp from matching revision fragments; payload unchanged.");
             if(incomplete>0)warnings.Add("Incomplete state revisions: "+incomplete+". Affected state may be missing.");

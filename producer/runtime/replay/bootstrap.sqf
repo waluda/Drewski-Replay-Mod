@@ -124,6 +124,7 @@ call compile preprocessFileLineNumbers "replay\highlights.sqf";
 call compile preprocessFileLineNumbers "replay\studio-layout.sqf";
 call compile preprocessFileLineNumbers "replay\navigation.sqf";
 call compile preprocessFileLineNumbers "replay\camera.sqf";
+call compile preprocessFileLineNumbers "replay\bookmarks.sqf";
 call compile preprocessFileLineNumbers "replay\hud.sqf";
 call compile preprocessFileLineNumbers "replay\seek-state.sqf";
 call compile preprocessFileLineNumbers "replay\player.sqf";

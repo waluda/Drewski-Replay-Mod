@@ -6,7 +6,7 @@
 > - Vehicle paint is now recorded and restored, so vehicles with random texture sources (for example the Van_02 high-top) keep their colour during replay. Requires recording with the updated recorder.
 > - Hand-set vehicle skin textures (liveries and decals applied with `setObjectTexture`) are recorded and restored too.
 > - Player-built and Zeus-placed objects (fortifications, crates, mines, lamps, fireplaces) are recorded when they appear and removed again, with lamp and fire state. Props get no name labels. Set `BAR_recordPlacedObjects = false` in the mission to turn this off.
-> - Errors in the added code cannot stop recording. The full list of changes, commits and merge notes is in [docs/Fork-changes.md](docs/Fork-changes.md).
+> - Timeline bookmarks mark player deaths and destroyed vehicles; press `[` and `]` to jump between them (converting an existing recording again is enough). Errors in the added code cannot stop recording. The full list of changes, commits and merge notes is in [docs/Fork-changes.md](docs/Fork-changes.md).
 
 Install the recorder into an Arma 3 mission, convert the host's recording and watch each round as a playable scenario.
 

@@ -12,6 +12,7 @@ None of these changes have been run in Arma 3 yet. The recorder installer test (
 | Hand-set vehicle skin textures are recorded and restored | `8135e7e`, `a6f7033` | Yes |
 | Player-built and Zeus-placed objects, with lamp and fire state | `53cd1df` | Yes |
 | Script errors in the new code cannot stop recording; event-driven scan | `17d50d5` | Yes |
+| Timeline bookmarks for player deaths and destroyed vehicles | "Add timeline bookmarks" | No: re-convert only |
 | README fork notice | `4cb86d5` | No |
 
 ## 1. Vehicle paint
@@ -51,7 +52,19 @@ The new capture and playback code runs inside `isNil { ... }`, so an error loses
 - `BAR_fnc_visualExtras` (texture source, skin textures, fire) and the playback paint and lamp blocks are contained this way.
 - `BAR_fnc_placedSafe` wraps placed-object discovery. After five faults it sets `BAR_recordPlacedObjects = false` and logs `Drewski Replay Mod: placed-object capture disabled after repeated script errors` once.
 
-## 5. Installer digests
+## 5. Timeline bookmarks
+
+**Behaviour:** the replay timeline shows a coloured tick for each player death (red) and each destroyed vehicle (amber). Press `[` and `]` to jump to the previous or next event, or pick one from the new **Events** list in the Tab controls. A jump seeks to 5 seconds before the event and shows its text. Hover a tick for the text.
+
+**How it works:**
+- `producer/rpt/MissionExporter.cs`: every `killed` row is remembered with its victim and killer ids. At the end of the export, `BuildBookmarks` writes `replay/bookmarks.sqf` with `[time ms, id, name, class, kind, killer name, side]` rows. AI infantry deaths are left out, and the list is capped at 3000. This only needs a re-conversion of the existing RPT, not a new recording.
+- `producer/export.cjs`: the new file is added to the files copied into the PBO.
+- `producer/runtime/replay/bookmarks.sqf` (new): loads and filters the list (placed props that raised a `killed` row are dropped using `isKindOf "AllVehicles"`), draws up to 60 ticks above the timeline bar for the visible window, builds the Events list, and implements the jumps. Replays converted before this change have no file, so the feature stays empty and idle.
+- Hooks: `bootstrap.sqf` loads the module before `hud.sqf`; `hud.sqf` builds the ticks and updates them when the window changes; `camera.sqf` handles the `[` and `]` keys (DIK 26 and 27); `navigation.sqf` and the HUD hint mention the keys. All calls run through `isNil`, so an error cannot interrupt playback.
+
+**Limits:** killers are only known when the recorder logged one (`BAR_id` of the killer). Who killed whom is not checked for friendly fire. Only the first 300 events appear in the list; ticks and the `[` and `]` keys cover all of them.
+
+## 6. Installer digests
 
 `recorder/upgrade-hashes.json` lists the digests of earlier payload files so the installer treats them as upgradable instead of "customized". Each change to `replay-capture.sqf` or `server.sqf` added the previous version's digest. Do the same for any further payload edit.
 
@@ -62,8 +75,14 @@ The new capture and playback code runs inside `isNil { ... }`, so an error loses
 | `recorder/payload/bellum/replay-capture.sqf` | Visual extras, placed-object discovery, safe wrapper, `EntityCreated` trigger, capture-loop hook |
 | `recorder/payload/bellum/server.sqf` | Placed objects in the entity list and filter |
 | `producer/runtime/replay/actors.sqf` | Paint, skin, lamp and fire restore |
-| `producer/runtime/replay/hud.sqf` | No labels for props |
+| `producer/runtime/replay/hud.sqf` | No labels for props; bookmark ticks and hint |
 | `recorder/upgrade-hashes.json` | Previous digests of the two payload files |
+| `producer/rpt/MissionExporter.cs` | Collects kills and writes `replay/bookmarks.sqf` |
+| `producer/export.cjs` | Includes `bookmarks.sqf` in the PBO |
+| `producer/runtime/replay/bookmarks.sqf` | New: loads bookmarks, draws ticks, event list and jump keys |
+| `producer/runtime/replay/bootstrap.sqf` | Loads the bookmarks module |
+| `producer/runtime/replay/camera.sqf` | `[` and `]` keys |
+| `producer/runtime/replay/navigation.sqf` | Key guide text |
 | `README.md` | Fork notice and change list |
 
 ## Merging upstream
@@ -72,9 +91,11 @@ The new capture and playback code runs inside `isNil { ... }`, so an error loses
 - `recorder/payload/**` has mixed CRLF and LF line endings on purpose (`-text` in `.gitattributes`), and the installer compares file digests. Edit those files byte-exactly. Do not normalise line endings.
 - Conflicts are most likely in the two payload files and `actors.sqf`. After resolving, add the previous digest of any changed payload file to `upgrade-hashes.json` and rerun `recorder\tests\Test-Install.ps1`.
 - Visual row slots 24, 25 and 26 are used by this fork for non-infantry. If upstream starts using them for vehicles, move the fork's data to new slots.
+- The fork uses timeline control IDs 118 and 300-359, and keys `[` and `]`. Check upstream for clashes when merging `hud.sqf` and `camera.sqf`.
 
 ## How to check these changes in game
 
 1. Record a short round with a high-top van, a custom-painted vehicle, a placed lamp or fireplace and a few Zeus-placed objects.
 2. Convert it and watch it. The van keeps its colour, skins and placed objects appear and disappear at the right times, and lamps and fires are in the recorded state.
 3. Look in the server RPT for the line about placed-object capture being disabled. If it appears, something failed repeatedly.
+4. For bookmarks, convert a recording with a few player deaths. The replay RPT should log `Drewski Replay Mod: N timeline bookmarks`, red ticks should sit above the timeline, and `[` and `]` should jump between them.

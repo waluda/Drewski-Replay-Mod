@@ -52,7 +52,7 @@ BRP_fnc_buildHud = {
         ];
     } else {
         private _hint=_display ctrlCreate ["RscText",104]; _hint ctrlSetPosition [_x+0.01,_y+0.112*safeZoneH,_w-0.02,0.03*safeZoneH];
-        _hint ctrlSetText "Tab controls   |   Space play/pause   |   Arrows seek 15 s   |   M free camera   |   V night vision   |   H clean view"; _hint ctrlSetTextColor [0.9,0.76,0.5,1]; _hint ctrlCommit 0;
+        _hint ctrlSetText "Tab controls   |   Space play/pause   |   Arrows seek 15 s   |   [ ] events   |   M free camera   |   V night vision   |   H clean view"; _hint ctrlSetTextColor [0.9,0.76,0.5,1]; _hint ctrlCommit 0;
     };
     if (_interactive) then {
         private _smoothing=_display ctrlCreate ["RscCombo",117];
@@ -62,6 +62,7 @@ BRP_fnc_buildHud = {
         _smoothing ctrlSetTooltip "Vehicle motion only. Approximate 95% settling time: 2 / 5 / 10 recording ticks at 10 Hz. Higher smoothing adds lag and rounds turns; shots and events keep original times. Exact is most faithful.";
     };
     [_display,_interactive] call BRP_fnc_compactTimeline;
+    isNil {[_display,_interactive] call BRP_fnc_bookmarkUI;};
 };
 BRP_fnc_openControls = {
     if (!BRP_hud || {BRP_cursor}) exitWith {};
@@ -106,6 +107,7 @@ BRP_fnc_hudFrame = {
         (_d displayCtrl 110) ctrlSetText (if (BRP_playing) then {"Pause (Space)"} else {"Play (Space)"});
         
     };
+    isNil {[_d] call BRP_fnc_bookmarkFrame;};
     private _bar=_d displayCtrl 102;
     if (BRP_cursor) then {BRP_syncSlider=true; _bar sliderSetRange BRP_window; _bar sliderSetPosition _cursor; BRP_syncSlider=false;} else {
         _bar progressSetPosition ((_cursor-(BRP_window select 0))/(((BRP_window select 1)-(BRP_window select 0)) max 1));
