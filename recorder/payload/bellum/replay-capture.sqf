@@ -133,11 +133,13 @@ BAR_fnc_richVisual = {
         simulationEnabled _o, isObjectHidden _o, isPlayer _o,
         if (_man && {!isNull _parent}) then {_parent getCargoIndex _o} else {-1},
         if (_man) then {gestureState _o} else {
-            // Vehicle skin textures, "|"-joined by hidden-selection index ("-" = empty). Slot 24 is
-            // unused for non-infantry. Replay applies only entries that differ after the
-            // recorded texture source (slot 25) is set, which covers hand-set liveries.
-            private _tex = ((getObjectTextures _o) apply {if (_x=="") then {"-"} else {_x}}) joinString "|";
-            if (count _tex > 1200 || {_tex find """" >= 0}) then {_tex = "";};
+            // Vehicle skin textures, one entry per hidden selection (slot 24 is unused for
+            // non-infantry). Written as a plain array of strings: the page format already
+            // doubles quotes and keeps backslashes literal. Replay applies only entries that
+            // differ after the recorded texture source (slot 25) is set, which covers
+            // hand-set liveries and decals.
+            private _tex = getObjectTextures _o;
+            if (count (str _tex) > 1200) then {_tex = [];};
             _tex
         },
         if (_man) then {face _o} else {

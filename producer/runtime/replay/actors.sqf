@@ -186,14 +186,14 @@ BRP_fnc_visual = {
                 _o setVariable ["BRP_texSource",_tex];
             };
             // Hand-set textures (liveries, decals) that no TextureSource describes.
-            private _skin = _v param [24,"",[""]];
-            if (_skin!="" && {_skin!=(_o getVariable ["BRP_skin",""])}) then {
+            private _skin = _v param [24,[],[[]]];
+            if (count _skin>0 && {!(_skin isEqualTo (_o getVariable ["BRP_skin",[]]))}) then {
                 private _have = getObjectTextures _o;
                 {
-                    if (_x!="-" && {_forEachIndex<count _have} && {toLower _x!=toLower (_have select _forEachIndex)}) then {
+                    if (_x isEqualType "" && {_x!=""} && {_forEachIndex<count _have} && {toLower _x!=toLower (_have select _forEachIndex)}) then {
                         _o setObjectTexture [_forEachIndex,_x];
                     };
-                } forEach (_skin splitString "|" );
+                } forEach _skin;
                 _o setVariable ["BRP_skin",_skin];
             };
         };
